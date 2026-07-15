@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+mkdir -p .run
+
 CURSO_ID=1
 ESTUDIANTE="estudiante-evidencia-$(date +%H%M%S)"
 
