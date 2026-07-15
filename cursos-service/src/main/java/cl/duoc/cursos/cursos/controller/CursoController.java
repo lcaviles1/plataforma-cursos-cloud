@@ -4,8 +4,12 @@ import cl.duoc.cursos.cursos.dto.*;
 import cl.duoc.cursos.cursos.model.*;
 import cl.duoc.cursos.cursos.service.CursoService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -65,7 +69,27 @@ public class CursoController {
         @PathVariable Long cursoId,
         @Valid @RequestBody CrearContenidoRequest request
     ) {
-        return cursoService.agregarContenido(cursoId, request);
+        return cursoService.agregarContenido(
+            cursoId,
+            request
+        );
+    }
+
+    @PostMapping(
+        value = "/cursos/{cursoId}/contenidos/archivo",
+        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    public Contenido subirContenido(
+        @PathVariable Long cursoId,
+        @RequestParam String titulo,
+        @RequestPart("archivo") MultipartFile archivo
+    ) {
+        return cursoService.subirContenido(
+            cursoId,
+            titulo,
+            archivo
+        );
     }
 
     @GetMapping("/cursos/{cursoId}/contenidos")
@@ -73,6 +97,29 @@ public class CursoController {
         @PathVariable Long cursoId
     ) {
         return cursoService.listarContenidos(cursoId);
+    }
+
+    @GetMapping("/contenidos/{contenidoId}/archivo")
+    public ResponseEntity<byte[]> descargarContenido(
+        @PathVariable Long contenidoId
+    ) {
+        ArchivoS3Descargado archivo =
+            cursoService.descargarContenido(contenidoId);
+
+        String nombreSeguro = archivo.nombreArchivo()
+            .replace("\"", "")
+            .replace("\r", "")
+            .replace("\n", "");
+
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(
+                archivo.contentType()
+            ))
+            .header(
+                HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"" + nombreSeguro + "\""
+            )
+            .body(archivo.contenido());
     }
 
     @PostMapping("/inscripciones")
@@ -87,6 +134,8 @@ public class CursoController {
     public List<Inscripcion> listarInscripciones(
         @PathVariable String estudianteId
     ) {
-        return cursoService.listarInscripciones(estudianteId);
+        return cursoService.listarInscripciones(
+            estudianteId
+        );
     }
 }

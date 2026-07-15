@@ -5,6 +5,7 @@ import cl.duoc.cursos.cursos.model.*;
 import cl.duoc.cursos.cursos.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -16,15 +17,18 @@ public class CursoService {
     private final CursoRepository cursoRepository;
     private final ContenidoRepository contenidoRepository;
     private final InscripcionRepository inscripcionRepository;
+    private final AlmacenamientoS3Service almacenamientoS3Service;
 
     public CursoService(
         CursoRepository cursoRepository,
         ContenidoRepository contenidoRepository,
-        InscripcionRepository inscripcionRepository
+        InscripcionRepository inscripcionRepository,
+        AlmacenamientoS3Service almacenamientoS3Service
     ) {
         this.cursoRepository = cursoRepository;
         this.contenidoRepository = contenidoRepository;
         this.inscripcionRepository = inscripcionRepository;
+        this.almacenamientoS3Service = almacenamientoS3Service;
     }
 
     public Curso crearCurso(CrearCursoRequest request) {
@@ -55,8 +59,12 @@ public class CursoService {
             ));
     }
 
-    public Curso actualizarCurso(Long id, ActualizarCursoRequest request) {
+    public Curso actualizarCurso(
+        Long id,
+        ActualizarCursoRequest request
+    ) {
         Curso curso = buscarCurso(id);
+
         curso.actualizar(
             request.titulo(),
             request.descripcion(),
@@ -81,10 +89,54 @@ public class CursoService {
         return contenidoRepository.save(contenido);
     }
 
+    public Contenido subirContenido(
+        Long cursoId,
+        String titulo,
+        MultipartFile archivo
+    ) {
+        buscarCurso(cursoId);
+
+        if (titulo == null || titulo.isBlank()) {
+            throw new IllegalArgumentException(
+                "El título del contenido es obligatorio"
+            );
+        }
+
+        String archivoUrl = almacenamientoS3Service.subir(
+            cursoId,
+            archivo
+        );
+
+        Contenido contenido = new Contenido(
+            cursoId,
+            titulo.trim(),
+            archivoUrl
+        );
+
+        return contenidoRepository.save(contenido);
+    }
+
     @Transactional(readOnly = true)
     public List<Contenido> listarContenidos(Long cursoId) {
         buscarCurso(cursoId);
         return contenidoRepository.findByCursoId(cursoId);
+    }
+
+    @Transactional(readOnly = true)
+    public Contenido buscarContenido(Long contenidoId) {
+        return contenidoRepository.findById(contenidoId)
+            .orElseThrow(() -> new NoSuchElementException(
+                "No existe el contenido con id " + contenidoId
+            ));
+    }
+
+    @Transactional(readOnly = true)
+    public ArchivoS3Descargado descargarContenido(Long contenidoId) {
+        Contenido contenido = buscarContenido(contenidoId);
+
+        return almacenamientoS3Service.descargar(
+            contenido.getArchivoUrl()
+        );
     }
 
     public Inscripcion inscribir(CrearInscripcionRequest request) {
@@ -103,12 +155,19 @@ public class CursoService {
         }
 
         return inscripcionRepository.save(
-            new Inscripcion(request.estudianteId(), request.cursoId())
+            new Inscripcion(
+                request.estudianteId(),
+                request.cursoId()
+            )
         );
     }
 
     @Transactional(readOnly = true)
-    public List<Inscripcion> listarInscripciones(String estudianteId) {
-        return inscripcionRepository.findByEstudianteId(estudianteId);
+    public List<Inscripcion> listarInscripciones(
+        String estudianteId
+    ) {
+        return inscripcionRepository.findByEstudianteId(
+            estudianteId
+        );
     }
 }
