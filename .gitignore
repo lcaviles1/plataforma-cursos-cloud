@@ -7,3 +7,6 @@
 **/.classpath
 **/.project
 **/.settings/
+
+# Archivos temporales de ejecución local
+.run/
