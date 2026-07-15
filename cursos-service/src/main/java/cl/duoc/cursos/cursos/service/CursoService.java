@@ -1,0 +1,114 @@
+package cl.duoc.cursos.cursos.service;
+
+import cl.duoc.cursos.cursos.dto.*;
+import cl.duoc.cursos.cursos.model.*;
+import cl.duoc.cursos.cursos.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.NoSuchElementException;
+
+@Service
+@Transactional
+public class CursoService {
+
+    private final CursoRepository cursoRepository;
+    private final ContenidoRepository contenidoRepository;
+    private final InscripcionRepository inscripcionRepository;
+
+    public CursoService(
+        CursoRepository cursoRepository,
+        ContenidoRepository contenidoRepository,
+        InscripcionRepository inscripcionRepository
+    ) {
+        this.cursoRepository = cursoRepository;
+        this.contenidoRepository = contenidoRepository;
+        this.inscripcionRepository = inscripcionRepository;
+    }
+
+    public Curso crearCurso(CrearCursoRequest request) {
+        Curso curso = new Curso(
+            request.titulo(),
+            request.descripcion(),
+            request.instructorId()
+        );
+
+        return cursoRepository.save(curso);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Curso> listarCursos() {
+        return cursoRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Curso> listarCursosPublicados() {
+        return cursoRepository.findByPublicadoTrue();
+    }
+
+    @Transactional(readOnly = true)
+    public Curso buscarCurso(Long id) {
+        return cursoRepository.findById(id)
+            .orElseThrow(() -> new NoSuchElementException(
+                "No existe el curso con id " + id
+            ));
+    }
+
+    public Curso actualizarCurso(Long id, ActualizarCursoRequest request) {
+        Curso curso = buscarCurso(id);
+        curso.actualizar(
+            request.titulo(),
+            request.descripcion(),
+            request.publicado()
+        );
+
+        return cursoRepository.save(curso);
+    }
+
+    public Contenido agregarContenido(
+        Long cursoId,
+        CrearContenidoRequest request
+    ) {
+        buscarCurso(cursoId);
+
+        Contenido contenido = new Contenido(
+            cursoId,
+            request.titulo(),
+            request.archivoUrl()
+        );
+
+        return contenidoRepository.save(contenido);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Contenido> listarContenidos(Long cursoId) {
+        buscarCurso(cursoId);
+        return contenidoRepository.findByCursoId(cursoId);
+    }
+
+    public Inscripcion inscribir(CrearInscripcionRequest request) {
+        buscarCurso(request.cursoId());
+
+        boolean yaExiste =
+            inscripcionRepository.existsByEstudianteIdAndCursoId(
+                request.estudianteId(),
+                request.cursoId()
+            );
+
+        if (yaExiste) {
+            throw new IllegalStateException(
+                "El estudiante ya está inscrito en este curso"
+            );
+        }
+
+        return inscripcionRepository.save(
+            new Inscripcion(request.estudianteId(), request.cursoId())
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<Inscripcion> listarInscripciones(String estudianteId) {
+        return inscripcionRepository.findByEstudianteId(estudianteId);
+    }
+}

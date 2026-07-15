@@ -1,0 +1,9 @@
+.DS_Store
+.env
+*.log
+.idea/
+.vscode/
+**/target/
+**/.classpath
+**/.project
+**/.settings/
